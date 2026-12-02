@@ -1,41 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Warm playful green-to-teal gradient background -->
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="108"
-                android:endY="108"
-                android:startX="0"
-                android:startY="0"
-                android:type="linear">
-                <item
-                    android:color="#FF22C55E"
-                    android:offset="0.0" />
-                <item
-                    android:color="#FF0D9488"
-                    android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Soft decorative bubbles -->
+    <!-- Clean white Google Dialer-style background -->
     <path
-        android:fillColor="#26FFFFFF"
-        android:pathData="M20,24 m-10,0 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0" />
-    <path
-        android:fillColor="#1FFFFFFF"
-        android:pathData="M88,26 m-12,0 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0" />
-    <path
-        android:fillColor="#1AFFFFFF"
-        android:pathData="M22,86 m-14,0 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0" />
-    <path
-        android:fillColor="#22FFFFFF"
-        android:pathData="M86,84 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0" />
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M0,0h108v108h-108z" />
 </vector>
