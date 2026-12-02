@@ -3,6 +3,7 @@ package com.littlecall.dialer
 import com.littlecall.dialer.data.DEFAULT_CONTACT_LIMIT
 import com.littlecall.dialer.data.LittleCallSettings
 import com.littlecall.dialer.data.SafeContact
+import com.littlecall.dialer.data.VoiceLanguage
 import com.littlecall.dialer.ui.MathChallenge
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -37,18 +38,41 @@ class LittleCallUnitTest {
     }
 
     @Test
-    fun safeContactAndSettings_serializeRoundTrip() {
-        val json = Json { ignoreUnknownKeys = true }
-        val contacts = listOf(
-            SafeContact(id = "1", name = "Mom", phoneNumber = "+15551234567", photoUri = null),
-            SafeContact(id = "2", name = "Dad", phoneNumber = "+15557654321", photoUri = "file:///photo.jpg"),
+    fun safeContact_formatsKidAndParentLabelsAndMigratesLegacyJson() {
+        val contact = SafeContact(
+            id = "1",
+            kidCallName = "Amma",
+            realContactName = "Priya Nair",
+            phoneNumber = "+919876543210",
         )
-        val encoded = json.encodeToString(contacts)
-        val decoded = json.decodeFromString<List<SafeContact>>(encoded)
-        assertEquals(contacts, decoded)
+        assertEquals("Amma", contact.displayKidName)
+        assertEquals("Amma (Priya Nair)", contact.parentDisplayLabel)
 
-        val settings = LittleCallSettings()
-        assertEquals(DEFAULT_CONTACT_LIMIT, settings.maxContacts)
-        assertTrue(settings.voiceReadoutEnabled)
+        val sameName = SafeContact(
+            id = "2",
+            kidCallName = "Dad",
+            realContactName = "Dad",
+            phoneNumber = "+919876543211",
+        )
+        assertEquals("Dad", sameName.parentDisplayLabel)
+
+        val legacyJson = """[{"id":"3","name":"Mom","phoneNumber":"+15551234567"}]"""
+        val decoded = Json { ignoreUnknownKeys = true }.decodeFromString<List<SafeContact>>(legacyJson)
+        assertEquals("Mom", decoded.first().displayKidName)
+    }
+
+    @Test
+    fun voiceLanguage_formatsIndianAnnouncements() {
+        assertEquals("Calling Amma", VoiceLanguage.ENGLISH_INDIA.formatAnnouncement("Amma"))
+        assertEquals("Amma നെ വിളിക്കുന്നു", VoiceLanguage.MALAYALAM.formatAnnouncement("Amma"))
+        assertEquals("Amma को कॉल कर रहे हैं", VoiceLanguage.HINDI.formatAnnouncement("Amma"))
+        assertEquals(VoiceLanguage.MALAYALAM, VoiceLanguage.fromCode("ml-IN"))
+        assertEquals(VoiceLanguage.ENGLISH_INDIA, VoiceLanguage.fromCode("unknown"))
+
+        val json = Json { ignoreUnknownKeys = true }
+        val settings = LittleCallSettings(voiceLanguageCode = VoiceLanguage.HINDI.code)
+        val roundTrip = json.decodeFromString<LittleCallSettings>(json.encodeToString(settings))
+        assertEquals(DEFAULT_CONTACT_LIMIT, roundTrip.maxContacts)
+        assertEquals(VoiceLanguage.HINDI, roundTrip.voiceLanguage)
     }
 }

@@ -24,6 +24,7 @@ class LittleCallRepository(private val context: Context) {
         val CONTACTS_JSON = stringPreferencesKey("contacts_json")
         val MAX_CONTACTS = intPreferencesKey("max_contacts")
         val VOICE_READOUT_ENABLED = booleanPreferencesKey("voice_readout_enabled")
+        val VOICE_LANGUAGE_CODE = stringPreferencesKey("voice_language_code")
     }
 
     val contactsFlow: Flow<List<SafeContact>> = context.dataStore.data.map { prefs ->
@@ -36,6 +37,7 @@ class LittleCallRepository(private val context: Context) {
             maxContacts = (prefs[Keys.MAX_CONTACTS] ?: DEFAULT_CONTACT_LIMIT)
                 .coerceIn(MIN_CONTACT_LIMIT, MAX_CONTACT_LIMIT),
             voiceReadoutEnabled = prefs[Keys.VOICE_READOUT_ENABLED] ?: true,
+            voiceLanguageCode = prefs[Keys.VOICE_LANGUAGE_CODE] ?: VoiceLanguage.ENGLISH_INDIA.code,
         )
     }
 
@@ -102,6 +104,12 @@ class LittleCallRepository(private val context: Context) {
     suspend fun setVoiceReadoutEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.VOICE_READOUT_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setVoiceLanguage(language: VoiceLanguage) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.VOICE_LANGUAGE_CODE] = language.code
         }
     }
 

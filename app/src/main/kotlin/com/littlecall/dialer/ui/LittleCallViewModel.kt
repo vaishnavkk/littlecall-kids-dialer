@@ -7,8 +7,10 @@ import androidx.lifecycle.viewModelScope
 import com.littlecall.dialer.data.LittleCallRepository
 import com.littlecall.dialer.data.LittleCallSettings
 import com.littlecall.dialer.data.SafeContact
+import com.littlecall.dialer.data.VoiceLanguage
 import com.littlecall.dialer.util.ContactPickerHelper
 import com.littlecall.dialer.util.PhotoStorageHelper
+import com.littlecall.dialer.util.PickedContactInfo
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -39,20 +41,27 @@ class LittleCallViewModel(application: Application) : AndroidViewModel(applicati
         initialValue = LittleCallUiState(),
     )
 
-    fun addManualContact(
-        name: String,
+    fun addContact(
+        kidCallName: String,
+        realContactName: String?,
         phoneNumber: String,
         pickedPhotoUri: Uri?,
+        preStoredPhotoUri: String? = null,
         onResult: (Boolean) -> Unit = {},
     ) {
         viewModelScope.launch {
             val context = getApplication<Application>().applicationContext
-            val storedPhoto = pickedPhotoUri?.let {
-                PhotoStorageHelper.copyUriToInternalStorage(context, it)
+            val storedPhoto = when {
+                pickedPhotoUri != null -> PhotoStorageHelper.copyUriToInternalStorage(context, pickedPhotoUri)
+                !preStoredPhotoUri.isNullOrBlank() -> preStoredPhotoUri
+                else -> null
             }
+            val cleanKidName = kidCallName.trim()
+            val cleanRealName = realContactName?.trim()?.takeIf { it.isNotBlank() }
             val contact = SafeContact(
                 id = UUID.randomUUID().toString(),
-                name = name.trim(),
+                kidCallName = cleanKidName,
+                realContactName = cleanRealName,
                 phoneNumber = phoneNumber.trim(),
                 photoUri = storedPhoto,
             )
@@ -64,34 +73,29 @@ class LittleCallViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun addContactFromAddressBook(
+    fun readAddressBookContact(
         contactUri: Uri,
-        onResult: (Boolean, String?) -> Unit = { _, _ -> },
+        onLoaded: (PickedContactInfo?) -> Unit,
     ) {
         viewModelScope.launch {
             val context = getApplication<Application>().applicationContext
             val picked = ContactPickerHelper.readPhoneContact(context, contactUri)
-            if (picked == null || picked.phoneNumber.isBlank()) {
-                onResult(false, "Selected contact does not have a phone number.")
-                return@launch
-            }
-            val contact = SafeContact(
-                id = UUID.randomUUID().toString(),
-                name = picked.name,
-                phoneNumber = picked.phoneNumber,
-                photoUri = picked.photoUri,
-            )
-            val added = repository.addContact(contact)
-            if (!added && picked.photoUri != null) {
-                PhotoStorageHelper.deletePhotoIfInternal(context, picked.photoUri)
-            }
-            onResult(added, if (added) null else "Contact limit reached.")
+            onLoaded(picked)
+        }
+    }
+
+    fun discardUnusedPhoto(photoUri: String?) {
+        if (photoUri.isNullOrBlank()) return
+        viewModelScope.launch {
+            val context = getApplication<Application>().applicationContext
+            PhotoStorageHelper.deletePhotoIfInternal(context, photoUri)
         }
     }
 
     fun updateContact(
         existing: SafeContact,
-        newName: String,
+        newKidCallName: String,
+        newRealContactName: String?,
         newPhoneNumber: String,
         newPickedPhotoUri: Uri?,
         removePhoto: Boolean,
@@ -114,7 +118,8 @@ class LittleCallViewModel(application: Application) : AndroidViewModel(applicati
             }
             repository.updateContact(
                 existing.copy(
-                    name = newName.trim(),
+                    kidCallName = newKidCallName.trim(),
+                    realContactName = newRealContactName?.trim()?.takeIf { it.isNotBlank() },
                     phoneNumber = newPhoneNumber.trim(),
                     photoUri = finalPhotoUri,
                 ),
@@ -151,6 +156,12 @@ class LittleCallViewModel(application: Application) : AndroidViewModel(applicati
     fun setVoiceReadoutEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setVoiceReadoutEnabled(enabled)
+        }
+    }
+
+    fun setVoiceLanguage(language: VoiceLanguage) {
+        viewModelScope.launch {
+            repository.setVoiceLanguage(language)
         }
     }
 

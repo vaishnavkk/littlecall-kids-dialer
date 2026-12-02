@@ -9,6 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,12 +32,14 @@ import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,17 +69,21 @@ import androidx.core.content.ContextCompat
 import com.littlecall.dialer.data.MAX_CONTACT_LIMIT
 import com.littlecall.dialer.data.MIN_CONTACT_LIMIT
 import com.littlecall.dialer.data.SafeContact
+import com.littlecall.dialer.data.VoiceLanguage
 import com.littlecall.dialer.ui.LittleCallUiState
 import com.littlecall.dialer.ui.LittleCallViewModel
 import com.littlecall.dialer.util.CallHelper
+import com.littlecall.dialer.util.PickedContactInfo
+import com.littlecall.dialer.util.TtsHelper
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ParentMenuScreen(
     uiState: LittleCallUiState,
     viewModel: LittleCallViewModel,
+    ttsHelper: TtsHelper,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -83,6 +91,7 @@ fun ParentMenuScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showAddManualDialog by remember { mutableStateOf(false) }
+    var importedContactDraft by remember { mutableStateOf<PickedContactInfo?>(null) }
     var editingContact by remember { mutableStateOf<SafeContact?>(null) }
     var confirmResetStep by remember { mutableStateOf(false) }
     var hasCallPermission by remember { mutableStateOf(CallHelper.hasCallPermission(context)) }
@@ -93,9 +102,13 @@ fun ParentMenuScreen(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
         val uri = result.data?.data ?: return@rememberLauncherForActivityResult
-        viewModel.addContactFromAddressBook(uri) { added, error ->
-            if (!added && error != null) {
-                scope.launch { snackbarHostState.showSnackbar(error) }
+        viewModel.readAddressBookContact(uri) { picked ->
+            if (picked == null || picked.phoneNumber.isBlank()) {
+                scope.launch {
+                    snackbarHostState.showSnackbar("Selected contact does not have a phone number.")
+                }
+            } else {
+                importedContactDraft = picked
             }
         }
     }
@@ -155,7 +168,9 @@ fun ParentMenuScreen(
             item {
                 Spacer(modifier = Modifier.height(4.dp))
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    ),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -168,7 +183,7 @@ fun ParentMenuScreen(
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = if (uiState.canAddMoreContacts) {
-                                "Choose a contact from your phone or add one manually with a photo."
+                                "Choose a contact from your phone or add one manually with a Kid's Call Name."
                             } else {
                                 "Contact limit reached (${uiState.settings.maxContacts}). Increase the limit below or remove a contact."
                             },
@@ -303,7 +318,7 @@ fun ParentMenuScreen(
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    text = "Speak \"Calling [Name]\" during countdown",
+                                    text = "Speak announcement during countdown",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -312,6 +327,48 @@ fun ParentMenuScreen(
                                 checked = uiState.settings.voiceReadoutEnabled,
                                 onCheckedChange = { viewModel.setVoiceReadoutEnabled(it) },
                             )
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Indian Voice Language",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    ttsHelper.speakTestVoice(uiState.settings.voiceLanguage)
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.VolumeUp,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Test Voice")
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            VoiceLanguage.entries.forEach { language ->
+                                FilterChip(
+                                    selected = uiState.settings.voiceLanguage == language,
+                                    onClick = { viewModel.setVoiceLanguage(language) },
+                                    label = { Text(language.displayName) },
+                                )
+                            }
                         }
 
                         if (!hasCallPermission) {
@@ -407,8 +464,13 @@ fun ParentMenuScreen(
         ContactEditorDialog(
             existingContact = null,
             onDismiss = { showAddManualDialog = false },
-            onSave = { name, number, photoUri, _ ->
-                viewModel.addManualContact(name, number, photoUri) { added ->
+            onSave = { kidName, realName, number, photoUri, _ ->
+                viewModel.addContact(
+                    kidCallName = kidName,
+                    realContactName = realName,
+                    phoneNumber = number,
+                    pickedPhotoUri = photoUri,
+                ) { added ->
                     if (!added) {
                         scope.launch { snackbarHostState.showSnackbar("Contact limit reached.") }
                     }
@@ -418,12 +480,53 @@ fun ParentMenuScreen(
         )
     }
 
+    importedContactDraft?.let { draft ->
+        ContactEditorDialog(
+            existingContact = null,
+            importedContact = draft,
+            onDismiss = {
+                viewModel.discardUnusedPhoto(draft.photoUri)
+                importedContactDraft = null
+            },
+            onSave = { kidName, realName, number, photoUri, removePhoto ->
+                val preStored = if (removePhoto) {
+                    viewModel.discardUnusedPhoto(draft.photoUri)
+                    null
+                } else if (photoUri != null) {
+                    viewModel.discardUnusedPhoto(draft.photoUri)
+                    null
+                } else {
+                    draft.photoUri
+                }
+                viewModel.addContact(
+                    kidCallName = kidName,
+                    realContactName = realName,
+                    phoneNumber = number,
+                    pickedPhotoUri = photoUri,
+                    preStoredPhotoUri = preStored,
+                ) { added ->
+                    if (!added) {
+                        scope.launch { snackbarHostState.showSnackbar("Contact limit reached.") }
+                    }
+                }
+                importedContactDraft = null
+            },
+        )
+    }
+
     editingContact?.let { contact ->
         ContactEditorDialog(
             existingContact = contact,
             onDismiss = { editingContact = null },
-            onSave = { name, number, photoUri, removePhoto ->
-                viewModel.updateContact(contact, name, number, photoUri, removePhoto)
+            onSave = { kidName, realName, number, photoUri, removePhoto ->
+                viewModel.updateContact(
+                    existing = contact,
+                    newKidCallName = kidName,
+                    newRealContactName = realName,
+                    newPhoneNumber = number,
+                    newPickedPhotoUri = photoUri,
+                    removePhoto = removePhoto,
+                )
                 editingContact = null
             },
         )
@@ -451,7 +554,7 @@ private fun ParentContactCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ContactAvatar(
-                name = contact.name,
+                name = contact.displayKidName,
                 photoUri = contact.photoUri,
                 size = 48.dp,
             )
@@ -460,7 +563,7 @@ private fun ParentContactCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = contact.name,
+                    text = contact.parentDisplayLabel,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,

@@ -55,6 +55,7 @@ fun LittleCallApp(
             ParentMenuScreen(
                 uiState = uiState,
                 viewModel = viewModel,
+                ttsHelper = ttsHelper,
                 onClose = { showParentMenu = false },
             )
         } else {
@@ -70,6 +71,7 @@ fun LittleCallApp(
             CallingCountdownOverlay(
                 contact = contact,
                 voiceReadoutEnabled = uiState.settings.voiceReadoutEnabled,
+                voiceLanguage = uiState.settings.voiceLanguage,
                 ttsHelper = ttsHelper,
                 onCancel = { callingContact = null },
                 onCallFinished = { callingContact = null },
