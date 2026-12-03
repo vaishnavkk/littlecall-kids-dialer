@@ -2,6 +2,7 @@ package com.littlecall.dialer.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -44,9 +45,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -62,8 +67,10 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val AmberBackground = Color(0xFFF59E0B)
-private val GreenBackground = Color(0xFF16A34A)
+private val AmberTop = Color(0xFFF59E0B)
+private val AmberBottom = Color(0xFFEA580C)
+private val GreenTop = Color(0xFF22C55E)
+private val GreenBottom = Color(0xFF0D9488)
 private val RedCancelButton = Color(0xFFDC2626)
 
 @Composable
@@ -80,10 +87,16 @@ fun CallingCountdownOverlay(
     var secondsLeft by remember(contact.id) { mutableIntStateOf(3) }
     var isPlacingCall by remember(contact.id) { mutableStateOf(false) }
 
-    val backgroundColor by animateColorAsState(
-        targetValue = if (isPlacingCall) GreenBackground else AmberBackground,
-        label = "calling_bg",
+    val topColor by animateColorAsState(
+        targetValue = if (isPlacingCall) GreenTop else AmberTop,
+        label = "calling_top_bg",
     )
+    val bottomColor by animateColorAsState(
+        targetValue = if (isPlacingCall) GreenBottom else AmberBottom,
+        label = "calling_bottom_bg",
+    )
+
+    val countdownSweep = remember(contact.id) { Animatable(360f) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "caller_id_animations")
 
@@ -177,6 +190,13 @@ fun CallingCountdownOverlay(
     }
 
     LaunchedEffect(contact.id) {
+        countdownSweep.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(durationMillis = 3_000, easing = LinearEasing),
+        )
+    }
+
+    LaunchedEffect(contact.id) {
         if (voiceReadoutEnabled) {
             ttsHelper.speakAnnouncement(kidName, voiceLanguage)
         }
@@ -193,7 +213,11 @@ fun CallingCountdownOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor),
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(topColor, bottomColor),
+                ),
+            ),
     ) {
         FloatingBubblesAndSparkles(
             progress = floatProgress,
@@ -227,24 +251,47 @@ fun CallingCountdownOverlay(
 
                 Spacer(modifier = Modifier.height(28.dp))
 
-                // Multi-layered sonar pulse rings behind gently bouncing caller photo
+                // Multi-layered sonar pulse rings + countdown progress arc + bouncing caller photo
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(250.dp),
+                    modifier = Modifier.size(256.dp),
                 ) {
                     SonarPulseRing(progress = ring1)
                     SonarPulseRing(progress = ring2)
                     SonarPulseRing(progress = ring3)
 
+                    if (!isPlacingCall) {
+                        Canvas(
+                            modifier = Modifier
+                                .size(188.dp)
+                                .graphicsLayer { translationY = photoBounceY },
+                        ) {
+                            drawArc(
+                                color = Color.White.copy(alpha = 0.25f),
+                                startAngle = -90f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round),
+                            )
+                            drawArc(
+                                color = Color.White,
+                                startAngle = -90f,
+                                sweepAngle = countdownSweep.value,
+                                useCenter = false,
+                                style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round),
+                            )
+                        }
+                    }
+
                     ContactAvatar(
                         name = kidName,
                         photoUri = contact.photoUri,
-                        size = 168.dp,
+                        size = 166.dp,
                         borderColor = Color.White,
                         borderWidth = 5.dp,
-                        modifier = Modifier.graphicsLayer {
-                            translationY = photoBounceY
-                        },
+                        modifier = Modifier
+                            .graphicsLayer { translationY = photoBounceY }
+                            .shadow(10.dp, CircleShape),
                     )
                 }
 
@@ -254,7 +301,7 @@ fun CallingCountdownOverlay(
                 Surface(
                     color = Color.White.copy(alpha = 0.22f),
                     shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(2.dp, Color.White.copy(alpha = 0.7f)),
+                    border = BorderStroke(2.dp, Color.White.copy(alpha = 0.75f)),
                     modifier = Modifier.graphicsLayer {
                         scaleX = bannerPulse
                         scaleY = bannerPulse
@@ -273,8 +320,9 @@ fun CallingCountdownOverlay(
 
             if (isPlacingCall) {
                 Surface(
-                    color = Color.White.copy(alpha = 0.25f),
+                    color = Color.White.copy(alpha = 0.26f),
                     shape = RoundedCornerShape(24.dp),
+                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(82.dp),
@@ -290,9 +338,7 @@ fun CallingCountdownOverlay(
                             tint = Color.White,
                             modifier = Modifier
                                 .size(38.dp)
-                                .graphicsLayer {
-                                    rotationZ = ringingWiggle
-                                },
+                                .graphicsLayer { rotationZ = ringingWiggle },
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
@@ -313,6 +359,7 @@ fun CallingCountdownOverlay(
                         containerColor = RedCancelButton,
                         contentColor = Color.White,
                     ),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -338,7 +385,7 @@ fun CallingCountdownOverlay(
 @Composable
 private fun SonarPulseRing(progress: Float) {
     val scale = 0.72f + progress * 0.85f
-    val alpha = (1f - progress) * 0.45f
+    val alpha = (1f - progress) * 0.42f
     Box(
         modifier = Modifier
             .size(168.dp)

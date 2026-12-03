@@ -12,13 +12,16 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,7 +40,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +54,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -60,13 +66,19 @@ import androidx.compose.ui.unit.sp
 import com.littlecall.dialer.data.SafeContact
 import kotlinx.coroutines.delay
 
-private val RowBackgrounds = listOf(
-    Color(0xFFF0F9FF),
-    Color(0xFFF0FDF4),
-    Color(0xFFFFFBEB),
-    Color(0xFFFDF2F8),
-    Color(0xFFF5F3FF),
-    Color(0xFFECFEFF),
+private data class RowPalette(
+    val start: Color,
+    val end: Color,
+    val accent: Color,
+)
+
+private val RowPalettes = listOf(
+    RowPalette(Color(0xFFE0F2FE), Color(0xFFF0F9FF), Color(0xFFBAE6FD)),
+    RowPalette(Color(0xFFDCFCE7), Color(0xFFF0FDF4), Color(0xFFBBF7D0)),
+    RowPalette(Color(0xFFFEF3C7), Color(0xFFFFFBEB), Color(0xFFFDE68A)),
+    RowPalette(Color(0xFFFCE7F3), Color(0xFFFDF2F8), Color(0xFFFBCFE8)),
+    RowPalette(Color(0xFFEDE9FE), Color(0xFFF5F3FF), Color(0xFFDDD6FE)),
+    RowPalette(Color(0xFFCFFAFE), Color(0xFFECFEFF), Color(0xFFA5F3FC)),
 )
 
 @Composable
@@ -80,7 +92,11 @@ fun KidHomeScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF8FAFC))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFFF8FAFC), Color(0xFFEFF6FF)),
+                ),
+            )
             .navigationBarsPadding(),
     ) {
         CompactKidTopBar(
@@ -99,6 +115,8 @@ fun KidHomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 itemsIndexed(
                     items = contacts,
@@ -107,15 +125,9 @@ fun KidHomeScreen(
                     KidContactRow(
                         index = index,
                         contact = contact,
-                        backgroundColor = RowBackgrounds[index % RowBackgrounds.size],
+                        palette = RowPalettes[index % RowPalettes.size],
                         onClick = { onContactClick(contact) },
                     )
-                    if (index < contacts.lastIndex) {
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = Color(0xFFE2E8F0),
-                        )
-                    }
                 }
             }
         }
@@ -130,14 +142,14 @@ private fun CompactKidTopBar(
 ) {
     Surface(
         color = Color.White,
-        shadowElevation = 2.dp,
+        shadowElevation = 4.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onMenuClick) {
@@ -149,17 +161,25 @@ private fun CompactKidTopBar(
                 )
             }
 
-            Text(
-                text = "Tap to Call",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF0F172A),
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Tap to Call",
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF0F172A),
+                )
+                Text(
+                    text = "Safe family dialer",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF64748B),
+                )
+            }
 
             Surface(
                 color = Color(0xFFDCFCE7),
                 shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, Color(0xFF86EFAC)),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -171,7 +191,7 @@ private fun CompactKidTopBar(
                         tint = Color(0xFF15803D),
                         modifier = Modifier.size(16.dp),
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = "$savedCount / $maxContacts Safe",
                         color = Color(0xFF15803D),
@@ -188,7 +208,7 @@ private fun CompactKidTopBar(
 private fun KidContactRow(
     index: Int,
     contact: SafeContact,
-    backgroundColor: Color,
+    palette: RowPalette,
     onClick: () -> Unit,
 ) {
     val kidName = contact.displayKidName
@@ -216,7 +236,7 @@ private fun KidContactRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
+        targetValue = if (isPressed) 0.95f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium,
@@ -259,7 +279,7 @@ private fun KidContactRow(
         label = "phone_wiggle",
     )
 
-    Row(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -267,57 +287,83 @@ private fun KidContactRow(
                 alpha = enterAlpha.value
                 scaleX = pressScale
                 scaleY = pressScale
-            }
-            .background(backgroundColor)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ContactAvatar(
-            name = kidName,
-            photoUri = contact.photoUri,
-            size = 78.dp,
-            borderColor = Color.White,
-            borderWidth = 3.dp,
-            modifier = Modifier.graphicsLayer {
-                translationY = bobOffsetY
             },
-        )
-
-        Spacer(modifier = Modifier.width(18.dp))
-
-        Text(
-            text = kidName,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color(0xFF0F172A),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-
-        Spacer(modifier = Modifier.width(14.dp))
-
-        Box(
+        color = Color.Transparent,
+        shadowElevation = 3.dp,
+    ) {
+        Row(
             modifier = Modifier
-                .size(62.dp)
-                .graphicsLayer {
-                    rotationZ = phoneWiggle
-                }
-                .clip(CircleShape)
-                .background(Color(0xFF16A34A)),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(palette.start, palette.end),
+                    ),
+                )
+                .border(BorderStroke(1.dp, palette.accent))
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick,
+                )
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Default.Call,
-                contentDescription = "Call $kidName",
-                tint = Color.White,
-                modifier = Modifier.size(34.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .graphicsLayer { translationY = bobOffsetY }
+                    .shadow(6.dp, CircleShape),
+            ) {
+                ContactAvatar(
+                    name = kidName,
+                    photoUri = contact.photoUri,
+                    size = 82.dp,
+                    borderColor = Color.White,
+                    borderWidth = 3.5.dp,
+                )
+            }
+
+            Spacer(modifier = Modifier.width(18.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = kidName,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF0F172A),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "Tap to call",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF475569),
+                )
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(66.dp)
+                    .graphicsLayer { rotationZ = phoneWiggle }
+                    .shadow(6.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0xFF22C55E), Color(0xFF15803D)),
+                        ),
+                    )
+                    .border(2.5.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Call,
+                    contentDescription = "Call $kidName",
+                    tint = Color.White,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
         }
     }
 }
@@ -330,52 +376,69 @@ private fun EmptyKidState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(32.dp),
+            .padding(28.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = Modifier
-                .size(96.dp)
-                .clip(CircleShape)
-                .background(Color(0xFFDBEAFE)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Call,
-                contentDescription = null,
-                tint = Color(0xFF2563EB),
-                modifier = Modifier.size(48.dp),
-            )
-        }
-        Spacer(modifier = Modifier.height(20.dp))
-        Text(
-            text = "No Safe Contacts Yet",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF0F172A),
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = "Parents: Tap the ⋮ menu in the top-left corner to add trusted family contacts.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = Color(0xFF475569),
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(24.dp))
         Surface(
-            color = Color(0xFF2563EB),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.clickable(onClick = onOpenParentMenu),
+            shape = RoundedCornerShape(28.dp),
+            color = Color.White,
+            shadowElevation = 6.dp,
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(
-                text = "Open Parent Setup",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
-            )
+            Column(
+                modifier = Modifier.padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(96.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color(0xFFDBEAFE), Color(0xFFBFDBFE)),
+                            ),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Call,
+                        contentDescription = null,
+                        tint = Color(0xFF1D4ED8),
+                        modifier = Modifier.size(48.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.height(20.dp))
+                Text(
+                    text = "No Safe Contacts Yet",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF0F172A),
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "Parents: Tap the ⋮ menu in the top-left corner to add trusted family contacts with photos.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color(0xFF475569),
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Button(
+                    onClick = onOpenParentMenu,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D4ED8)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp),
+                ) {
+                    Text(
+                        text = "Open Parent Setup",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    )
+                }
+            }
         }
     }
 }

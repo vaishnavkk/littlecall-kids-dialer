@@ -43,7 +43,10 @@ enum class VoiceLanguage(
         countryTag = "IN",
     );
 
-    fun toLocale(): Locale = Locale(languageTag, countryTag)
+    fun toLocale(): Locale = Locale.Builder()
+        .setLanguage(languageTag)
+        .setRegion(countryTag)
+        .build()
 
     fun formatAnnouncement(kidName: String): String = when (this) {
         ENGLISH_INDIA -> "Calling $kidName"
