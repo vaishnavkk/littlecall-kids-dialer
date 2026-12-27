@@ -1,22 +1,18 @@
 package com.littlecall.dialer.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -29,12 +25,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.littlecall.dialer.ui.MathChallenge
+import com.littlecall.dialer.ui.theme.LittleCallColors
 
 @Composable
 fun ParentMathLockDialog(
@@ -49,7 +48,7 @@ fun ParentMathLockDialog(
         if (challenge.isCorrect(answerInput)) {
             onUnlocked()
         } else {
-            errorMessage = "Incorrect answer. Try this new question."
+            errorMessage = "Not quite — try this new question."
             challenge = MathChallenge.generate()
             answerInput = ""
         }
@@ -57,46 +56,57 @@ fun ParentMathLockDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = LittleCallColors.SurfaceWhite,
+        shape = RoundedCornerShape(28.dp),
         title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Lock,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                LittleCallMascot(
+                    mood = MascotMood.PARENT_LOCK,
+                    size = 86.dp,
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "Parents Only",
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Black,
+                    color = LittleCallColors.DeepInk,
                 )
             }
         },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Text(
-                    text = "Solve this quick math question to open Parent Settings:",
+                    text = "Solve this quick addition check to open Parent Settings:",
                     style = MaterialTheme.typography.bodyMedium,
+                    color = LittleCallColors.MutedSlate,
+                    textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                    shape = RoundedCornerShape(14.dp),
+                    color = LittleCallColors.ParentBlueSoft,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.5.dp, LittleCallColors.ParentBlueBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Box(
-                        modifier = Modifier.padding(vertical = 12.dp),
+                        modifier = Modifier.padding(vertical = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = challenge.questionText,
                             fontSize = 30.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Black,
+                            color = LittleCallColors.ParentBlue,
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 OutlinedTextField(
                     value = answerInput,
                     onValueChange = { value ->
@@ -105,9 +115,10 @@ fun ParentMathLockDialog(
                             errorMessage = null
                         }
                     },
-                    label = { Text("Answer") },
+                    label = { Text("Your Answer") },
                     singleLine = true,
                     isError = errorMessage != null,
+                    shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Number,
                         imeAction = ImeAction.Done,
@@ -121,6 +132,7 @@ fun ParentMathLockDialog(
                         text = errorMessage!!,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -129,13 +141,18 @@ fun ParentMathLockDialog(
             Button(
                 onClick = { submit() },
                 enabled = answerInput.isNotBlank(),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = LittleCallColors.ParentBlue,
+                    contentColor = Color.White,
+                ),
             ) {
-                Text("Unlock")
+                Text("Unlock", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text("Cancel", color = LittleCallColors.MutedSlate, fontWeight = FontWeight.SemiBold)
             }
         },
     )

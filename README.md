@@ -23,6 +23,7 @@ A native Android app built with **Kotlin** and **Jetpack Compose** designed for 
 - AndroidX DataStore Preferences + Kotlinx Serialization
 - Coil (`coil-compose`) for contact photo rendering
 - Android `TextToSpeech` & `ContactsContract`
+- Offline fallback portraits from [Winkfold Profiles](https://winkfold.dev/library/profiles) (`@winkfold/avatars`, MIT License) converted to native Android VectorDrawables
 
 ## Building & Running
 

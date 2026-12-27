@@ -22,6 +22,7 @@ class LittleCallRepository(private val context: Context) {
 
     private object Keys {
         val CONTACTS_JSON = stringPreferencesKey("contacts_json")
+        val CONTACT_LIMIT_ENABLED = booleanPreferencesKey("contact_limit_enabled")
         val MAX_CONTACTS = intPreferencesKey("max_contacts")
         val VOICE_READOUT_ENABLED = booleanPreferencesKey("voice_readout_enabled")
         val VOICE_LANGUAGE_CODE = stringPreferencesKey("voice_language_code")
@@ -34,8 +35,9 @@ class LittleCallRepository(private val context: Context) {
 
     val settingsFlow: Flow<LittleCallSettings> = context.dataStore.data.map { prefs ->
         LittleCallSettings(
-            maxContacts = (prefs[Keys.MAX_CONTACTS] ?: DEFAULT_CONTACT_LIMIT)
-                .coerceIn(MIN_CONTACT_LIMIT, MAX_CONTACT_LIMIT),
+            isContactLimitEnabled = prefs[Keys.CONTACT_LIMIT_ENABLED] ?: false,
+            maxContacts = (prefs[Keys.MAX_CONTACTS] ?: DEFAULT_OPTIONAL_CONTACT_LIMIT)
+                .coerceAtLeast(MIN_OPTIONAL_CONTACT_LIMIT),
             voiceReadoutEnabled = prefs[Keys.VOICE_READOUT_ENABLED] ?: true,
             voiceLanguageCode = prefs[Keys.VOICE_LANGUAGE_CODE] ?: VoiceLanguage.ENGLISH_INDIA.code,
         )
@@ -46,7 +48,9 @@ class LittleCallRepository(private val context: Context) {
         var added = false
         context.dataStore.edit { prefs ->
             val current = decodeContacts(prefs[Keys.CONTACTS_JSON])
-            if (current.size < currentSettings.maxContacts) {
+            val withinLimit = !currentSettings.isContactLimitEnabled ||
+                current.size < currentSettings.maxContacts
+            if (withinLimit) {
                 prefs[Keys.CONTACTS_JSON] = json.encodeToString(current + contact)
                 added = true
             }
@@ -94,8 +98,14 @@ class LittleCallRepository(private val context: Context) {
         }
     }
 
+    suspend fun setContactLimitEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.CONTACT_LIMIT_ENABLED] = enabled
+        }
+    }
+
     suspend fun setMaxContacts(limit: Int) {
-        val clamped = limit.coerceIn(MIN_CONTACT_LIMIT, MAX_CONTACT_LIMIT)
+        val clamped = limit.coerceIn(MIN_OPTIONAL_CONTACT_LIMIT, MAX_OPTIONAL_CONTACT_LIMIT)
         context.dataStore.edit { prefs ->
             prefs[Keys.MAX_CONTACTS] = clamped
         }

@@ -3,6 +3,12 @@ package com.littlecall.dialer.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -19,10 +25,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.littlecall.dialer.data.SafeContact
 import com.littlecall.dialer.ui.components.CallingCountdownOverlay
 import com.littlecall.dialer.ui.components.KidHomeScreen
+import com.littlecall.dialer.ui.components.MascotMood
 import com.littlecall.dialer.ui.components.ParentMathLockDialog
 import com.littlecall.dialer.ui.components.ParentMenuScreen
 import com.littlecall.dialer.util.CallHelper
 import com.littlecall.dialer.util.TtsHelper
+import kotlinx.coroutines.delay
 
 @Composable
 fun LittleCallApp(
@@ -34,6 +42,7 @@ fun LittleCallApp(
     var callingContact by remember { mutableStateOf<SafeContact?>(null) }
     var showMathLock by remember { mutableStateOf(false) }
     var showParentMenu by remember { mutableStateOf(false) }
+    var showCanceledMood by remember { mutableStateOf(false) }
 
     val ttsHelper = remember { TtsHelper(context) }
     DisposableEffect(Unit) {
@@ -50,21 +59,46 @@ fun LittleCallApp(
         }
     }
 
+    LaunchedEffect(showCanceledMood) {
+        if (showCanceledMood) {
+            delay(2_800L)
+            showCanceledMood = false
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
-        if (showParentMenu) {
-            ParentMenuScreen(
-                uiState = uiState,
-                viewModel = viewModel,
-                ttsHelper = ttsHelper,
-                onClose = { showParentMenu = false },
-            )
-        } else {
-            KidHomeScreen(
-                contacts = uiState.contacts,
-                maxContacts = uiState.settings.maxContacts,
-                onContactClick = { contact -> callingContact = contact },
-                onOpenParentMenu = { showMathLock = true },
-            )
+        AnimatedContent(
+            targetState = showParentMenu,
+            transitionSpec = {
+                if (targetState) {
+                    (slideInHorizontally { it / 3 } + fadeIn()) togetherWith
+                        (slideOutHorizontally { -it / 4 } + fadeOut())
+                } else {
+                    (slideInHorizontally { -it / 4 } + fadeIn()) togetherWith
+                        (slideOutHorizontally { it / 3 } + fadeOut())
+                }
+            },
+            label = "kid_parent_switch",
+        ) { inParentMenu ->
+            if (inParentMenu) {
+                ParentMenuScreen(
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    ttsHelper = ttsHelper,
+                    onClose = { showParentMenu = false },
+                )
+            } else {
+                KidHomeScreen(
+                    contacts = uiState.contacts,
+                    countBadgeText = uiState.countBadgeText,
+                    mascotMood = if (showCanceledMood) MascotMood.CANCELED else MascotMood.IDLE,
+                    onContactClick = { contact ->
+                        showCanceledMood = false
+                        callingContact = contact
+                    },
+                    onOpenParentMenu = { showMathLock = true },
+                )
+            }
         }
 
         callingContact?.let { contact ->
@@ -73,7 +107,10 @@ fun LittleCallApp(
                 voiceReadoutEnabled = uiState.settings.voiceReadoutEnabled,
                 voiceLanguage = uiState.settings.voiceLanguage,
                 ttsHelper = ttsHelper,
-                onCancel = { callingContact = null },
+                onCancel = {
+                    callingContact = null
+                    showCanceledMood = true
+                },
                 onCallFinished = { callingContact = null },
             )
         }

@@ -1,11 +1,12 @@
 package com.littlecall.dialer.data
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 import java.util.Locale
 
-const val MIN_CONTACT_LIMIT = 2
-const val MAX_CONTACT_LIMIT = 6
-const val DEFAULT_CONTACT_LIMIT = 6
+const val MIN_OPTIONAL_CONTACT_LIMIT = 1
+const val MAX_OPTIONAL_CONTACT_LIMIT = 30
+const val DEFAULT_OPTIONAL_CONTACT_LIMIT = 6
 
 val KID_NAME_SUGGESTIONS = listOf(
     "Amma",
@@ -66,6 +67,7 @@ enum class VoiceLanguage(
     }
 }
 
+@Immutable
 @Serializable
 data class SafeContact(
     val id: String,
@@ -73,6 +75,7 @@ data class SafeContact(
     val realContactName: String? = null,
     val phoneNumber: String,
     val photoUri: String? = null,
+    val avatarId: String? = null,
     private val name: String? = null,
 ) {
     val displayKidName: String
@@ -90,12 +93,17 @@ data class SafeContact(
         }
 }
 
+@Immutable
 @Serializable
 data class LittleCallSettings(
-    val maxContacts: Int = DEFAULT_CONTACT_LIMIT,
+    val isContactLimitEnabled: Boolean = false,
+    val maxContacts: Int = DEFAULT_OPTIONAL_CONTACT_LIMIT,
     val voiceReadoutEnabled: Boolean = true,
     val voiceLanguageCode: String = VoiceLanguage.ENGLISH_INDIA.code,
 ) {
     val voiceLanguage: VoiceLanguage
         get() = VoiceLanguage.fromCode(voiceLanguageCode)
+
+    val effectiveMaxContacts: Int?
+        get() = if (isContactLimitEnabled) maxContacts else null
 }

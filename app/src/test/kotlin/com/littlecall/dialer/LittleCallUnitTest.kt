@@ -1,19 +1,23 @@
 package com.littlecall.dialer
 
-import com.littlecall.dialer.data.DEFAULT_CONTACT_LIMIT
+import com.littlecall.dialer.data.DEFAULT_OPTIONAL_CONTACT_LIMIT
 import com.littlecall.dialer.data.LittleCallSettings
 import com.littlecall.dialer.data.SafeContact
 import com.littlecall.dialer.data.VoiceLanguage
+import com.littlecall.dialer.ui.LittleCallUiState
 import com.littlecall.dialer.ui.MathChallenge
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
 
 class LittleCallUnitTest {
+
+    private val json = Json { ignoreUnknownKeys = true }
 
     @Test
     fun mathChallenge_validatesCorrectAndIncorrectAnswers() {
@@ -44,9 +48,12 @@ class LittleCallUnitTest {
             kidCallName = "Amma",
             realContactName = "Priya Nair",
             phoneNumber = "+919876543210",
+            avatarId = "profiles/flower-bob",
         )
         assertEquals("Amma", contact.displayKidName)
         assertEquals("Amma (Priya Nair)", contact.parentDisplayLabel)
+        val encoded = json.encodeToString(contact)
+        assertEquals("profiles/flower-bob", json.decodeFromString<SafeContact>(encoded).avatarId)
 
         val sameName = SafeContact(
             id = "2",
@@ -57,8 +64,31 @@ class LittleCallUnitTest {
         assertEquals("Dad", sameName.parentDisplayLabel)
 
         val legacyJson = """[{"id":"3","name":"Mom","phoneNumber":"+15551234567"}]"""
-        val decoded = Json { ignoreUnknownKeys = true }.decodeFromString<List<SafeContact>>(legacyJson)
+        val decoded = json.decodeFromString<List<SafeContact>>(legacyJson)
         assertEquals("Mom", decoded.first().displayKidName)
+    }
+
+    @Test
+    fun unlimitedByDefaultAndOptionalLimitWorks() {
+        val manyContacts = (1..8).map { idx ->
+            SafeContact(id = "$idx", kidCallName = "Friend $idx", phoneNumber = "+91000000000$idx")
+        }
+        val unlimitedState = LittleCallUiState(
+            contacts = manyContacts,
+            settings = LittleCallSettings(),
+        )
+        assertFalse(unlimitedState.settings.isContactLimitEnabled)
+        assertNull(unlimitedState.settings.effectiveMaxContacts)
+        assertTrue(unlimitedState.canAddMoreContacts)
+        assertEquals("8 Safe", unlimitedState.countBadgeText)
+
+        val limitedState = LittleCallUiState(
+            contacts = manyContacts,
+            settings = LittleCallSettings(isContactLimitEnabled = true, maxContacts = 8),
+        )
+        assertEquals(8, limitedState.settings.effectiveMaxContacts)
+        assertFalse(limitedState.canAddMoreContacts)
+        assertEquals("8 / 8 Safe", limitedState.countBadgeText)
     }
 
     @Test
@@ -69,10 +99,10 @@ class LittleCallUnitTest {
         assertEquals(VoiceLanguage.MALAYALAM, VoiceLanguage.fromCode("ml-IN"))
         assertEquals(VoiceLanguage.ENGLISH_INDIA, VoiceLanguage.fromCode("unknown"))
 
-        val json = Json { ignoreUnknownKeys = true }
         val settings = LittleCallSettings(voiceLanguageCode = VoiceLanguage.HINDI.code)
         val roundTrip = json.decodeFromString<LittleCallSettings>(json.encodeToString(settings))
-        assertEquals(DEFAULT_CONTACT_LIMIT, roundTrip.maxContacts)
+        assertEquals(DEFAULT_OPTIONAL_CONTACT_LIMIT, roundTrip.maxContacts)
+        assertFalse(roundTrip.isContactLimitEnabled)
         assertEquals(VoiceLanguage.HINDI, roundTrip.voiceLanguage)
     }
 }

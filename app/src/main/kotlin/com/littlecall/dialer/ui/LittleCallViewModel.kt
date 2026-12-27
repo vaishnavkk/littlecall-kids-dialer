@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.compose.runtime.Immutable
 import com.littlecall.dialer.data.LittleCallRepository
 import com.littlecall.dialer.data.LittleCallSettings
 import com.littlecall.dialer.data.SafeContact
@@ -18,12 +19,20 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+@Immutable
 data class LittleCallUiState(
     val contacts: List<SafeContact> = emptyList(),
     val settings: LittleCallSettings = LittleCallSettings(),
 ) {
     val canAddMoreContacts: Boolean
-        get() = contacts.size < settings.maxContacts
+        get() = !settings.isContactLimitEnabled || contacts.size < settings.maxContacts
+
+    val countBadgeText: String
+        get() = if (settings.isContactLimitEnabled) {
+            "${contacts.size} / ${settings.maxContacts} Safe"
+        } else {
+            "${contacts.size} Safe"
+        }
 }
 
 class LittleCallViewModel(application: Application) : AndroidViewModel(application) {
@@ -46,6 +55,7 @@ class LittleCallViewModel(application: Application) : AndroidViewModel(applicati
         realContactName: String?,
         phoneNumber: String,
         pickedPhotoUri: Uri?,
+        avatarId: String? = null,
         preStoredPhotoUri: String? = null,
         onResult: (Boolean) -> Unit = {},
     ) {
@@ -64,6 +74,7 @@ class LittleCallViewModel(application: Application) : AndroidViewModel(applicati
                 realContactName = cleanRealName,
                 phoneNumber = phoneNumber.trim(),
                 photoUri = storedPhoto,
+                avatarId = avatarId,
             )
             val added = repository.addContact(contact)
             if (!added && storedPhoto != null) {
@@ -98,6 +109,7 @@ class LittleCallViewModel(application: Application) : AndroidViewModel(applicati
         newRealContactName: String?,
         newPhoneNumber: String,
         newPickedPhotoUri: Uri?,
+        newAvatarId: String?,
         removePhoto: Boolean,
     ) {
         viewModelScope.launch {
@@ -122,6 +134,7 @@ class LittleCallViewModel(application: Application) : AndroidViewModel(applicati
                     realContactName = newRealContactName?.trim()?.takeIf { it.isNotBlank() },
                     phoneNumber = newPhoneNumber.trim(),
                     photoUri = finalPhotoUri,
+                    avatarId = newAvatarId,
                 ),
             )
         }
@@ -144,6 +157,12 @@ class LittleCallViewModel(application: Application) : AndroidViewModel(applicati
     fun moveContactDown(contactId: String) {
         viewModelScope.launch {
             repository.moveContactDown(contactId)
+        }
+    }
+
+    fun setContactLimitEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setContactLimitEnabled(enabled)
         }
     }
 

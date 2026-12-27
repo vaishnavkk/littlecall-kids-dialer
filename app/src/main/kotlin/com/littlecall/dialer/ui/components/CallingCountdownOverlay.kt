@@ -6,14 +6,20 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,8 +37,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PhoneInTalk
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -53,25 +58,23 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.littlecall.dialer.data.SafeContact
 import com.littlecall.dialer.data.VoiceLanguage
+import com.littlecall.dialer.ui.theme.LittleCallColors
 import com.littlecall.dialer.util.CallHelper
 import com.littlecall.dialer.util.TtsHelper
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-
-private val AmberTop = Color(0xFFF59E0B)
-private val AmberBottom = Color(0xFFEA580C)
-private val GreenTop = Color(0xFF22C55E)
-private val GreenBottom = Color(0xFF0D9488)
-private val RedCancelButton = Color(0xFFDC2626)
 
 @Composable
 fun CallingCountdownOverlay(
@@ -83,24 +86,24 @@ fun CallingCountdownOverlay(
     onCallFinished: () -> Unit,
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
     val kidName = contact.displayKidName
     var secondsLeft by remember(contact.id) { mutableIntStateOf(3) }
     var isPlacingCall by remember(contact.id) { mutableStateOf(false) }
 
     val topColor by animateColorAsState(
-        targetValue = if (isPlacingCall) GreenTop else AmberTop,
+        targetValue = if (isPlacingCall) LittleCallColors.CallingTop else LittleCallColors.AmberTop,
         label = "calling_top_bg",
     )
     val bottomColor by animateColorAsState(
-        targetValue = if (isPlacingCall) GreenBottom else AmberBottom,
+        targetValue = if (isPlacingCall) LittleCallColors.CallingBottom else LittleCallColors.AmberBottom,
         label = "calling_bottom_bg",
     )
 
     val countdownSweep = remember(contact.id) { Animatable(360f) }
-
     val infiniteTransition = rememberInfiniteTransition(label = "caller_id_animations")
 
-    // Multi-layered sonar pulse rings (3 staggered phases)
     val ring1 by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -129,10 +132,9 @@ fun CallingCountdownOverlay(
         label = "sonar_ring_3",
     )
 
-    // Gently bouncing caller photo
     val photoBounceY by infiniteTransition.animateFloat(
-        initialValue = -8f,
-        targetValue = 8f,
+        initialValue = -7f,
+        targetValue = 7f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
@@ -140,10 +142,9 @@ fun CallingCountdownOverlay(
         label = "photo_bounce",
     )
 
-    // Pulsing Caller ID name banner
     val bannerPulse by infiniteTransition.animateFloat(
         initialValue = 0.97f,
-        targetValue = 1.05f,
+        targetValue = 1.04f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
@@ -151,7 +152,6 @@ fun CallingCountdownOverlay(
         label = "banner_pulse",
     )
 
-    // Floating background bubbles & sparkles
     val floatProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -162,7 +162,6 @@ fun CallingCountdownOverlay(
         label = "bubbles_float",
     )
 
-    // Energetic ringing phone wiggle when countdown hits 0
     val ringingWiggle by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 0f,
@@ -210,8 +209,122 @@ fun CallingCountdownOverlay(
         onCallFinished()
     }
 
+    CallingCountdownContent(
+        contact = contact,
+        secondsLeft = secondsLeft,
+        isPlacingCall = isPlacingCall,
+        countdownSweep = countdownSweep.value,
+        onCancel = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            ttsHelper.stop()
+            onCancel()
+        },
+    )
+}
+
+@Composable
+internal fun CallingCountdownContent(
+    contact: SafeContact,
+    secondsLeft: Int,
+    isPlacingCall: Boolean,
+    countdownSweep: Float,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val kidName = contact.displayKidName
+
+    val topColor by animateColorAsState(
+        targetValue = if (isPlacingCall) LittleCallColors.CallingTop else LittleCallColors.AmberTop,
+        label = "calling_top_bg",
+    )
+    val bottomColor by animateColorAsState(
+        targetValue = if (isPlacingCall) LittleCallColors.CallingBottom else LittleCallColors.AmberBottom,
+        label = "calling_bottom_bg",
+    )
+
+    val infiniteTransition = rememberInfiniteTransition(label = "caller_id_animations")
+
+    val ring1 by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "sonar_ring_1",
+    )
+    val ring2 by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, delayMillis = 600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "sonar_ring_2",
+    )
+    val ring3 by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, delayMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "sonar_ring_3",
+    )
+
+    val photoBounceY by infiniteTransition.animateFloat(
+        initialValue = -7f,
+        targetValue = 7f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "photo_bounce",
+    )
+
+    val bannerPulse by infiniteTransition.animateFloat(
+        initialValue = 0.97f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "banner_pulse",
+    )
+
+    val floatProgress by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 6000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "bubbles_float",
+    )
+
+    val ringingWiggle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 650
+                0f at 0 using LinearEasing
+                -18f at 100 using LinearEasing
+                18f at 200 using LinearEasing
+                -16f at 300 using LinearEasing
+                16f at 400 using LinearEasing
+                -8f at 500 using LinearEasing
+                0f at 650 using LinearEasing
+            },
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "ringing_phone_wiggle",
+    )
+
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
@@ -228,15 +341,26 @@ fun CallingCountdownOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .padding(horizontal = 28.dp, vertical = 32.dp),
+                .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = if (isPlacingCall) 0.22f else 0.94f),
+                    border = BorderStroke(3.dp, Color.White.copy(alpha = if (isPlacingCall) 0.55f else 1f)),
+                    shadowElevation = if (isPlacingCall) 0.dp else 6.dp,
+                    modifier = Modifier.size(106.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        LittleCallMascot(
+                            mood = if (isPlacingCall) MascotMood.CALLING else MascotMood.EXCITED_COUNTDOWN,
+                            size = 86.dp,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = if (isPlacingCall) {
                         "Ringing $kidName..."
@@ -244,17 +368,16 @@ fun CallingCountdownOverlay(
                         "Calling in $secondsLeft..."
                     },
                     color = Color.White,
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Black,
                     textAlign = TextAlign.Center,
                 )
+            }
 
-                Spacer(modifier = Modifier.height(28.dp))
-
-                // Multi-layered sonar pulse rings + countdown progress arc + bouncing caller photo
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(256.dp),
+                    modifier = Modifier.size(236.dp),
                 ) {
                     SonarPulseRing(progress = ring1)
                     SonarPulseRing(progress = ring2)
@@ -263,7 +386,7 @@ fun CallingCountdownOverlay(
                     if (!isPlacingCall) {
                         Canvas(
                             modifier = Modifier
-                                .size(188.dp)
+                                .size(176.dp)
                                 .graphicsLayer { translationY = photoBounceY },
                         ) {
                             drawArc(
@@ -276,7 +399,7 @@ fun CallingCountdownOverlay(
                             drawArc(
                                 color = Color.White,
                                 startAngle = -90f,
-                                sweepAngle = countdownSweep.value,
+                                sweepAngle = countdownSweep,
                                 useCenter = false,
                                 style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round),
                             )
@@ -286,7 +409,8 @@ fun CallingCountdownOverlay(
                     ContactAvatar(
                         name = kidName,
                         photoUri = contact.photoUri,
-                        size = 166.dp,
+                        avatarId = contact.avatarId,
+                        size = 154.dp,
                         borderColor = Color.White,
                         borderWidth = 5.dp,
                         modifier = Modifier
@@ -295,13 +419,12 @@ fun CallingCountdownOverlay(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // Pulsing animated Caller ID name banner
                 Surface(
-                    color = Color.White.copy(alpha = 0.22f),
+                    color = Color.White.copy(alpha = 0.24f),
                     shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(2.dp, Color.White.copy(alpha = 0.75f)),
+                    border = BorderStroke(2.5.dp, Color.White.copy(alpha = 0.8f)),
                     modifier = Modifier.graphicsLayer {
                         scaleX = bannerPulse
                         scaleY = bannerPulse
@@ -310,22 +433,22 @@ fun CallingCountdownOverlay(
                     Text(
                         text = kidName,
                         color = Color.White,
-                        fontSize = 36.sp,
+                        fontSize = 34.sp,
                         fontWeight = FontWeight.Black,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 10.dp),
                     )
                 }
             }
 
             if (isPlacingCall) {
                 Surface(
-                    color = Color.White.copy(alpha = 0.26f),
-                    shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.5f)),
+                    color = Color.White.copy(alpha = 0.28f),
+                    shape = RoundedCornerShape(26.dp),
+                    border = BorderStroke(2.dp, Color.White.copy(alpha = 0.6f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(82.dp),
+                        .height(80.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxSize(),
@@ -345,37 +468,76 @@ fun CallingCountdownOverlay(
                             text = "Connecting...",
                             color = Color.White,
                             fontSize = 26.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Black,
                         )
                     }
                 }
             } else {
-                Button(
-                    onClick = {
-                        ttsHelper.stop()
-                        onCancel()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RedCancelButton,
-                        contentColor = Color.White,
+                val cancelInteraction = remember { MutableInteractionSource() }
+                val isCancelPressed by cancelInteraction.collectIsPressedAsState()
+                val lipPx = with(density) { 6.dp.toPx() }
+                val pressOffset by animateFloatAsState(
+                    targetValue = if (isCancelPressed) lipPx * 0.9f else 0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessHigh,
                     ),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
-                    shape = RoundedCornerShape(24.dp),
+                    label = "cancel_press",
+                )
+                val cancelShape = RoundedCornerShape(26.dp)
+
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(82.dp),
+                        .padding(bottom = 6.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Cancel call",
-                        modifier = Modifier.size(36.dp),
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(78.dp)
+                            .graphicsLayer { translationY = lipPx }
+                            .clip(cancelShape)
+                            .background(LittleCallColors.CancelRedLip),
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "CANCEL",
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
+                    Surface(
+                        color = LittleCallColors.CancelRed,
+                        shape = cancelShape,
+                        border = BorderStroke(2.dp, Color.White.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(78.dp)
+                            .graphicsLayer { translationY = pressOffset }
+                            .clip(cancelShape)
+                            .clickable(
+                                interactionSource = cancelInteraction,
+                                indication = null,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onCancel()
+                                },
+                            ),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Cancel call",
+                                tint = Color.White,
+                                modifier = Modifier.size(34.dp),
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "CANCEL",
+                                color = Color.White,
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 0.8.sp,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -388,7 +550,7 @@ private fun SonarPulseRing(progress: Float) {
     val alpha = (1f - progress) * 0.42f
     Box(
         modifier = Modifier
-            .size(168.dp)
+            .size(156.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
