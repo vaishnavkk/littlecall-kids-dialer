@@ -23,7 +23,7 @@ A native Android app built with **Kotlin** and **Jetpack Compose** designed for 
 - AndroidX DataStore Preferences + Kotlinx Serialization
 - Coil (`coil-compose`) for contact photo rendering
 - Android `TextToSpeech` & `ContactsContract`
-- Offline fallback portraits from [Winkfold Profiles](https://winkfold.dev/library/profiles) (`@winkfold/avatars`, MIT License) converted to native Android VectorDrawables
+- Offline animated characters built with **Lottie Compose** (`lottie-compose:6.7.1`) — 12 dynamically recolored characters powered by 5 custom Bodymovin rigs (`res/raw/lottie_char_*.json`) with idle + delight/calling frame segments
 
 ## Building & Running
 

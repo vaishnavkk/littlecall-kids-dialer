@@ -42,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -246,7 +247,8 @@ internal fun CallingCountdownContent(
 
     val infiniteTransition = rememberInfiniteTransition(label = "caller_id_animations")
 
-    val ring1 by infiniteTransition.animateFloat(
+    // Remembered State objects read strictly inside graphicsLayer {} / Canvas {} (0 recompositions/frame)
+    val ring1State = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -255,7 +257,7 @@ internal fun CallingCountdownContent(
         ),
         label = "sonar_ring_1",
     )
-    val ring2 by infiniteTransition.animateFloat(
+    val ring2State = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -264,7 +266,7 @@ internal fun CallingCountdownContent(
         ),
         label = "sonar_ring_2",
     )
-    val ring3 by infiniteTransition.animateFloat(
+    val ring3State = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -274,7 +276,7 @@ internal fun CallingCountdownContent(
         label = "sonar_ring_3",
     )
 
-    val photoBounceY by infiniteTransition.animateFloat(
+    val photoBounceState = infiniteTransition.animateFloat(
         initialValue = -7f,
         targetValue = 7f,
         animationSpec = infiniteRepeatable(
@@ -284,7 +286,7 @@ internal fun CallingCountdownContent(
         label = "photo_bounce",
     )
 
-    val bannerPulse by infiniteTransition.animateFloat(
+    val bannerPulseState = infiniteTransition.animateFloat(
         initialValue = 0.97f,
         targetValue = 1.04f,
         animationSpec = infiniteRepeatable(
@@ -294,7 +296,7 @@ internal fun CallingCountdownContent(
         label = "banner_pulse",
     )
 
-    val floatProgress by infiniteTransition.animateFloat(
+    val floatProgressState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -304,7 +306,7 @@ internal fun CallingCountdownContent(
         label = "bubbles_float",
     )
 
-    val ringingWiggle by infiniteTransition.animateFloat(
+    val ringingWiggleState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 0f,
         animationSpec = infiniteRepeatable(
@@ -333,7 +335,7 @@ internal fun CallingCountdownContent(
             ),
     ) {
         FloatingBubblesAndSparkles(
-            progress = floatProgress,
+            progressState = floatProgressState,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -345,22 +347,19 @@ internal fun CallingCountdownContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = if (isPlacingCall) 0.22f else 0.94f),
-                    border = BorderStroke(3.dp, Color.White.copy(alpha = if (isPlacingCall) 0.55f else 1f)),
-                    shadowElevation = if (isPlacingCall) 0.dp else 6.dp,
-                    modifier = Modifier.size(106.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        LittleCallMascot(
-                            mood = if (isPlacingCall) MascotMood.CALLING else MascotMood.EXCITED_COUNTDOWN,
-                            size = 86.dp,
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(10.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // Full-width Spider-Hero swinging & shooting web splashes right above Caller ID
+                SpiderHeroMascot(
+                    mood = if (isPlacingCall) MascotMood.CALLING else MascotMood.EXCITED_COUNTDOWN,
+                    darkBackdrop = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(142.dp),
+                )
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = if (isPlacingCall) {
                         "Ringing $kidName..."
@@ -379,15 +378,15 @@ internal fun CallingCountdownContent(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.size(236.dp),
                 ) {
-                    SonarPulseRing(progress = ring1)
-                    SonarPulseRing(progress = ring2)
-                    SonarPulseRing(progress = ring3)
+                    SonarPulseRing(progressState = ring1State)
+                    SonarPulseRing(progressState = ring2State)
+                    SonarPulseRing(progressState = ring3State)
 
                     if (!isPlacingCall) {
                         Canvas(
                             modifier = Modifier
                                 .size(176.dp)
-                                .graphicsLayer { translationY = photoBounceY },
+                                .graphicsLayer { translationY = photoBounceState.value },
                         ) {
                             drawArc(
                                 color = Color.White.copy(alpha = 0.25f),
@@ -410,11 +409,13 @@ internal fun CallingCountdownContent(
                         name = kidName,
                         photoUri = contact.photoUri,
                         avatarId = contact.avatarId,
+                        playDelightLoop = true,
+                        enableTapReaction = true,
                         size = 154.dp,
                         borderColor = Color.White,
                         borderWidth = 5.dp,
                         modifier = Modifier
-                            .graphicsLayer { translationY = photoBounceY }
+                            .graphicsLayer { translationY = photoBounceState.value }
                             .shadow(10.dp, CircleShape),
                     )
                 }
@@ -426,8 +427,9 @@ internal fun CallingCountdownContent(
                     shape = RoundedCornerShape(999.dp),
                     border = BorderStroke(2.5.dp, Color.White.copy(alpha = 0.8f)),
                     modifier = Modifier.graphicsLayer {
-                        scaleX = bannerPulse
-                        scaleY = bannerPulse
+                        val s = bannerPulseState.value
+                        scaleX = s
+                        scaleY = s
                     },
                 ) {
                     Text(
@@ -461,7 +463,7 @@ internal fun CallingCountdownContent(
                             tint = Color.White,
                             modifier = Modifier
                                 .size(38.dp)
-                                .graphicsLayer { rotationZ = ringingWiggle },
+                                .graphicsLayer { rotationZ = ringingWiggleState.value },
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
@@ -476,7 +478,7 @@ internal fun CallingCountdownContent(
                 val cancelInteraction = remember { MutableInteractionSource() }
                 val isCancelPressed by cancelInteraction.collectIsPressedAsState()
                 val lipPx = with(density) { 6.dp.toPx() }
-                val pressOffset by animateFloatAsState(
+                val pressOffsetState = animateFloatAsState(
                     targetValue = if (isCancelPressed) lipPx * 0.9f else 0f,
                     animationSpec = spring(
                         dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -506,7 +508,7 @@ internal fun CallingCountdownContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(78.dp)
-                            .graphicsLayer { translationY = pressOffset }
+                            .graphicsLayer { translationY = pressOffsetState.value }
                             .clip(cancelShape)
                             .clickable(
                                 interactionSource = cancelInteraction,
@@ -545,16 +547,16 @@ internal fun CallingCountdownContent(
 }
 
 @Composable
-private fun SonarPulseRing(progress: Float) {
-    val scale = 0.72f + progress * 0.85f
-    val alpha = (1f - progress) * 0.42f
+private fun SonarPulseRing(progressState: State<Float>) {
     Box(
         modifier = Modifier
             .size(156.dp)
             .graphicsLayer {
+                val p = progressState.value
+                val scale = 0.72f + p * 0.85f
                 scaleX = scale
                 scaleY = scale
-                this.alpha = alpha
+                alpha = (1f - p) * 0.42f
             }
             .background(Color.White, CircleShape),
     )
@@ -562,15 +564,12 @@ private fun SonarPulseRing(progress: Float) {
 
 @Composable
 private fun FloatingBubblesAndSparkles(
-    progress: Float,
+    progressState: State<Float>,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val phase = progress * 2f * PI.toFloat()
-
-        val bubbles = listOf(
+    val sparklePath = remember { Path() }
+    val bubbles = remember {
+        listOf(
             Triple(0.15f, 0.25f, 26f),
             Triple(0.84f, 0.18f, 20f),
             Triple(0.12f, 0.72f, 34f),
@@ -578,6 +577,20 @@ private fun FloatingBubblesAndSparkles(
             Triple(0.45f, 0.12f, 16f),
             Triple(0.68f, 0.82f, 22f),
         )
+    }
+    val sparkles = remember {
+        listOf(
+            Pair(0.24f, 0.36f),
+            Pair(0.78f, 0.32f),
+            Pair(0.22f, 0.58f),
+            Pair(0.80f, 0.54f),
+        )
+    }
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val phase = progressState.value * 2f * PI.toFloat()
 
         bubbles.forEachIndexed { idx, (xFrac, yFrac, radius) ->
             val driftY = sin(phase + idx * 1.1f) * 24f
@@ -589,19 +602,13 @@ private fun FloatingBubblesAndSparkles(
             )
         }
 
-        val sparkles = listOf(
-            Pair(0.24f, 0.36f),
-            Pair(0.78f, 0.32f),
-            Pair(0.22f, 0.58f),
-            Pair(0.80f, 0.54f),
-        )
-
         sparkles.forEachIndexed { idx, (xFrac, yFrac) ->
             val twinkle = 0.5f + 0.5f * sin(phase * 2f + idx * 1.6f)
             val cx = w * xFrac
             val cy = h * yFrac + cos(phase + idx) * 10f
             val r = 10f + twinkle * 8f
-            val path = Path().apply {
+            sparklePath.reset()
+            sparklePath.apply {
                 moveTo(cx, cy - r)
                 lineTo(cx + r * 0.28f, cy - r * 0.28f)
                 lineTo(cx + r, cy)
@@ -613,7 +620,7 @@ private fun FloatingBubblesAndSparkles(
                 close()
             }
             drawPath(
-                path = path,
+                path = sparklePath,
                 color = Color.White.copy(alpha = 0.22f + twinkle * 0.25f),
             )
         }

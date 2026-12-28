@@ -38,7 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,8 +63,8 @@ import kotlinx.coroutines.delay
 
 /**
  * Duolingo-style tactile 3D press-down contact card.
- * Uses a chunky darker bottom lip that physically depresses on touch via
- * GPU-accelerated graphicsLayer {} with spring release and haptic feedback.
+ * All animated properties are read strictly inside graphicsLayer {} lambdas
+ * for zero recompositions per frame at 60/120fps.
  */
 @Composable
 fun TactileContactCard(
@@ -77,15 +79,21 @@ fun TactileContactCard(
     val density = LocalDensity.current
     val lipHeightDp = LittleCallDimens.CardLipHeight
     val lipPx = with(density) { lipHeightDp.toPx() }
-    val cornerShape = RoundedCornerShape(LittleCallDimens.CardCornerRadius)
+    val pillLipPx = with(density) { 4.dp.toPx() }
+    val cornerShape = remember { RoundedCornerShape(LittleCallDimens.CardCornerRadius) }
+    val cardGradient = remember(palette) {
+        Brush.verticalGradient(colors = listOf(palette.surfaceHighlight, palette.surface))
+    }
+    val callPillGradient = remember {
+        Brush.verticalGradient(colors = listOf(LittleCallColors.CallGreenTop, LittleCallColors.CallGreen))
+    }
 
-    // Staggered spring entrance (capped delay so long unlimited lists feel instant)
+    // Staggered spring entrance (read in layer phase only)
     val slideOffsetX = remember(contact.id) { Animatable(180f) }
     val enterAlpha = remember(contact.id) { Animatable(0f) }
 
     LaunchedEffect(contact.id) {
-        val staggerDelay = (index.coerceAtMost(5)) * 55L
-        delay(staggerDelay)
+        delay((index.coerceAtMost(5)) * 55L)
         slideOffsetX.animateTo(
             targetValue = 0f,
             animationSpec = spring(
@@ -95,15 +103,15 @@ fun TactileContactCard(
         )
     }
     LaunchedEffect(contact.id) {
-        val staggerDelay = (index.coerceAtMost(5)) * 55L
-        delay(staggerDelay)
+        delay((index.coerceAtMost(5)) * 55L)
         enterAlpha.animateTo(1f, animationSpec = tween(durationMillis = 220))
     }
 
-    // Physical 3D press-down offset
+    // Physical 3D press-down offset (State read only inside graphicsLayer)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressOffsetPx by animateFloatAsState(
+    var tapReactionCount by remember(contact.id) { mutableIntStateOf(0) }
+    val pressOffsetState = animateFloatAsState(
         targetValue = if (isPressed) lipPx * 0.92f else 0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -111,10 +119,18 @@ fun TactileContactCard(
         ),
         label = "tactile_press_y",
     )
+    val pressScaleState = animateFloatAsState(
+        targetValue = if (isPressed) 0.975f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "tactile_press_scale",
+    )
 
-    // Gentle avatar bob + subtle periodic phone wiggle (GPU-accelerated)
+    // Gentle avatar bob + subtle periodic phone wiggle (States read only inside graphicsLayer)
     val infinite = rememberInfiniteTransition(label = "card_idle_$index")
-    val avatarBob by infinite.animateFloat(
+    val avatarBobState = infinite.animateFloat(
         initialValue = -3.5f,
         targetValue = 3.5f,
         animationSpec = infiniteRepeatable(
@@ -127,7 +143,7 @@ fun TactileContactCard(
         label = "card_avatar_bob",
     )
 
-    val phoneWiggle by infinite.animateFloat(
+    val phoneWiggleState = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 0f,
         animationSpec = infiniteRepeatable(
@@ -152,6 +168,8 @@ fun TactileContactCard(
             .graphicsLayer {
                 translationX = slideOffsetX.value
                 alpha = enterAlpha.value
+                scaleX = pressScaleState.value
+                scaleY = pressScaleState.value
             }
             .padding(bottom = lipHeightDp),
     ) {
@@ -172,12 +190,13 @@ fun TactileContactCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = LittleCallDimens.CardMinHeight)
-                .graphicsLayer { translationY = pressOffsetPx }
+                .graphicsLayer { translationY = pressOffsetState.value }
                 .clip(cornerShape)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
                     onClick = {
+                        tapReactionCount += 1
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onClick()
                     },
@@ -186,24 +205,21 @@ fun TactileContactCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(palette.surfaceHighlight, palette.surface),
-                        ),
-                    )
+                    .background(cardGradient)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Large circular photo with crisp white ring
                 ContactAvatar(
                     name = kidName,
                     photoUri = contact.photoUri,
                     avatarId = contact.avatarId,
+                    reactionTrigger = tapReactionCount,
+                    staggerIndex = index,
                     size = LittleCallDimens.AvatarSize,
                     borderColor = Color.White,
                     borderWidth = 4.dp,
                     modifier = Modifier.graphicsLayer {
-                        translationY = avatarBob
+                        translationY = avatarBobState.value
                     },
                 )
 
@@ -227,36 +243,27 @@ fun TactileContactCard(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // Tactile 3D green call pill button
                 Box(
                     modifier = Modifier.padding(bottom = 3.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val pillShape = CircleShape
                     Box(
                         modifier = Modifier
                             .size(60.dp)
-                            .graphicsLayer { translationY = with(density) { 4.dp.toPx() } }
-                            .clip(pillShape)
+                            .graphicsLayer { translationY = pillLipPx }
+                            .clip(CircleShape)
                             .background(LittleCallColors.CallGreenLip),
                     )
                     Box(
                         modifier = Modifier
                             .size(60.dp)
                             .graphicsLayer {
-                                translationY = pressOffsetPx * 0.35f
-                                rotationZ = phoneWiggle
+                                translationY = pressOffsetState.value * 0.35f
+                                rotationZ = phoneWiggleState.value
                             }
-                            .clip(pillShape)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        LittleCallColors.CallGreenTop,
-                                        LittleCallColors.CallGreen,
-                                    ),
-                                ),
-                            )
-                            .border(2.5.dp, Color.White, pillShape),
+                            .clip(CircleShape)
+                            .background(callPillGradient)
+                            .border(2.5.dp, Color.White, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(

@@ -6,6 +6,7 @@ import com.littlecall.dialer.data.SafeContact
 import com.littlecall.dialer.data.VoiceLanguage
 import com.littlecall.dialer.ui.LittleCallUiState
 import com.littlecall.dialer.ui.MathChallenge
+import com.littlecall.dialer.ui.components.LottieCharacters
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -48,12 +49,12 @@ class LittleCallUnitTest {
             kidCallName = "Amma",
             realContactName = "Priya Nair",
             phoneNumber = "+919876543210",
-            avatarId = "profiles/flower-bob",
+            avatarId = "lottie/amma-bloom",
         )
         assertEquals("Amma", contact.displayKidName)
         assertEquals("Amma (Priya Nair)", contact.parentDisplayLabel)
         val encoded = json.encodeToString(contact)
-        assertEquals("profiles/flower-bob", json.decodeFromString<SafeContact>(encoded).avatarId)
+        assertEquals("lottie/amma-bloom", json.decodeFromString<SafeContact>(encoded).avatarId)
 
         val sameName = SafeContact(
             id = "2",
@@ -89,6 +90,17 @@ class LittleCallUnitTest {
         assertEquals(8, limitedState.settings.effectiveMaxContacts)
         assertFalse(limitedState.canAddMoreContacts)
         assertEquals("8 / 8 Safe", limitedState.countBadgeText)
+    }
+
+    @Test
+    fun lottieCharacters_resolveIndianDefaultsAndMigrateLegacyIds() {
+        assertEquals("lottie/amma-bloom", LottieCharacters.resolve("Amma").id)
+        assertEquals("lottie/achan-classic", LottieCharacters.resolve("Achan").id)
+        assertEquals("lottie/ammamma-silver", LottieCharacters.resolve("Ammamma").id)
+        assertEquals("lottie/appooppan-warm", LottieCharacters.resolve("Appooppan").id)
+        assertEquals("lottie/mummy-glasses", LottieCharacters.resolve("Mummy").id)
+        assertEquals("lottie/buddy-puppy", LottieCharacters.resolve("Any", "profiles/floppy-dog").id)
+        assertEquals("lottie/amma-bloom", LottieCharacters.resolve("Any", "profiles/flower-bob").id)
     }
 
     @Test

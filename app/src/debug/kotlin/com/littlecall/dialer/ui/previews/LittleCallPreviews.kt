@@ -1,7 +1,6 @@
 package com.littlecall.dialer.ui.previews
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,8 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -33,10 +30,10 @@ import androidx.compose.ui.unit.sp
 import com.littlecall.dialer.data.SafeContact
 import com.littlecall.dialer.ui.components.CallingCountdownContent
 import com.littlecall.dialer.ui.components.KidHomeScreen
-import com.littlecall.dialer.ui.components.LittleCallMascot
+import com.littlecall.dialer.ui.components.LottieCharacterAvatar
+import com.littlecall.dialer.ui.components.LottieCharacters
 import com.littlecall.dialer.ui.components.MascotMood
 import com.littlecall.dialer.ui.components.ParentMathLockDialog
-import com.littlecall.dialer.ui.components.WinkfoldProfiles
 import com.littlecall.dialer.ui.theme.LittleCallColors
 import com.littlecall.dialer.ui.theme.LittleCallTheme
 
@@ -45,8 +42,8 @@ private val SampleContacts = listOf(
     SafeContact(id = "2", kidCallName = "Achan", realContactName = "Arjun Nair", phoneNumber = "+919876543211"),
     SafeContact(id = "3", kidCallName = "Ammamma", realContactName = "Lakshmi Amma", phoneNumber = "+919876543212"),
     SafeContact(id = "4", kidCallName = "Appooppan", realContactName = "Mohan Nair", phoneNumber = "+919876543213"),
-    SafeContact(id = "5", kidCallName = "Mummy", phoneNumber = "+919876543214"),
-    SafeContact(id = "6", kidCallName = "Buddy", phoneNumber = "+919876543215", avatarId = "profiles/floppy-dog"),
+    SafeContact(id = "5", kidCallName = "Buddy", phoneNumber = "+919876543214", avatarId = "lottie/buddy-puppy"),
+    SafeContact(id = "6", kidCallName = "Mimi", phoneNumber = "+919876543215", avatarId = "lottie/whiskers-kitten"),
 )
 
 @Preview(name = "Kid Home Screen", showBackground = true, widthDp = 390, heightDp = 844)
@@ -55,7 +52,6 @@ fun KidHomeScreenPreview() {
     LittleCallTheme {
         KidHomeScreen(
             contacts = SampleContacts,
-            countBadgeText = "6 Safe",
             mascotMood = MascotMood.IDLE,
             onContactClick = {},
             onOpenParentMenu = {},
@@ -63,9 +59,9 @@ fun KidHomeScreenPreview() {
     }
 }
 
-@Preview(name = "Winkfold Profiles Pack", showBackground = true, widthDp = 420, heightDp = 640)
+@Preview(name = "Lottie Character Cast", showBackground = true, widthDp = 420, heightDp = 640)
 @Composable
-fun WinkfoldProfilesGalleryPreview() {
+fun LottieCharacterGalleryPreview() {
     LittleCallTheme {
         Column(
             modifier = Modifier
@@ -76,25 +72,25 @@ fun WinkfoldProfilesGalleryPreview() {
         ) {
             Column {
                 Text(
-                    text = "Winkfold Profiles in LittleCall",
+                    text = "Animated Lottie Characters",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Black,
                     color = LittleCallColors.DeepInk,
                 )
                 Text(
-                    text = "12 offline VectorDrawable family & pet portraits (MIT License)",
+                    text = "12 characters powered by 5 custom offline Lottie rigs",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = LittleCallColors.MutedSlate,
                 )
             }
 
-            WinkfoldProfiles.all.chunked(3).forEach { rowItems ->
+            LottieCharacters.all.chunked(3).forEachIndexed { rowIdx, rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    rowItems.forEach { item ->
+                    rowItems.forEachIndexed { colIdx, item ->
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = LittleCallColors.SurfaceWhite,
@@ -107,16 +103,16 @@ fun WinkfoldProfilesGalleryPreview() {
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(72.dp)
+                                        .size(74.dp)
                                         .clip(CircleShape)
                                         .background(item.backdropColor)
                                         .border(2.5.dp, Color.White, CircleShape),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Image(
-                                        painter = painterResource(id = item.drawableRes),
-                                        contentDescription = item.label,
-                                        contentScale = ContentScale.Crop,
+                                    LottieCharacterAvatar(
+                                        character = item,
+                                        fallbackInitial = item.label.first().toString(),
+                                        staggerIndex = rowIdx * 3 + colIdx,
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }
@@ -157,7 +153,7 @@ fun CallingCountdownPreview() {
 fun CallingConnectedPreview() {
     LittleCallTheme {
         CallingCountdownContent(
-            contact = SampleContacts[2],
+            contact = SampleContacts[4],
             secondsLeft = 0,
             isPlacingCall = true,
             countdownSweep = 0f,

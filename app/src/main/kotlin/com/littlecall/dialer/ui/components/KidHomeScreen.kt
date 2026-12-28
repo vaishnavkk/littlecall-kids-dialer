@@ -1,9 +1,5 @@
 package com.littlecall.dialer.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -34,9 +29,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -49,82 +49,116 @@ import com.littlecall.dialer.ui.theme.LittleCallTextStyles
 @Composable
 fun KidHomeScreen(
     contacts: List<SafeContact>,
-    countBadgeText: String,
     mascotMood: MascotMood,
     onContactClick: (SafeContact) -> Unit,
     onOpenParentMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val activeMood = if (contacts.isEmpty()) MascotMood.EMPTY else mascotMood
+    val heroController = rememberAntiGravityHeroController()
+    val cardAnchors = remember { mutableStateMapOf<String, Offset>() }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(LittleCallColors.CreamBackground)
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .onGloballyPositioned { coords ->
+                heroController.setRootBounds(
+                    width = coords.size.width.toFloat(),
+                    height = coords.size.height.toFloat(),
+                    originInRoot = coords.positionInRoot(),
+                )
+            },
     ) {
-        CompactKidTopBar(
-            countBadgeText = countBadgeText,
-            onMenuClick = onOpenParentMenu,
-        )
-
-        if (contacts.isEmpty()) {
-            EmptyKidState(
-                onOpenParentMenu = onOpenParentMenu,
-                modifier = Modifier.weight(1f),
+        Column(modifier = Modifier.fillMaxSize()) {
+            CompactKidTopBar(
+                onMenuClick = onOpenParentMenu,
+                onBottomPositioned = { bottomYInRoot ->
+                    heroController.setCeilingYInRoot(bottomYInRoot)
+                },
             )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(
-                    start = LittleCallDimens.ScreenHorizontalPadding,
-                    end = LittleCallDimens.ScreenHorizontalPadding,
-                    top = 12.dp,
-                    bottom = 24.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item(key = "pip_companion_banner") {
-                    PipCompanionBanner(mood = activeMood)
-                }
 
-                itemsIndexed(
-                    items = contacts,
-                    key = { _, contact -> contact.id },
-                ) { index, contact ->
-                    val palette = LittleCallColors.CardPalettes[
-                        index % LittleCallColors.CardPalettes.size
-                    ]
-                    TactileContactCard(
-                        index = index,
-                        contact = contact,
-                        palette = palette,
-                        onClick = { onContactClick(contact) },
-                    )
+            if (contacts.isEmpty()) {
+                EmptyKidState(
+                    onOpenParentMenu = onOpenParentMenu,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(
+                        start = LittleCallDimens.ScreenHorizontalPadding,
+                        end = LittleCallDimens.ScreenHorizontalPadding,
+                        top = 16.dp,
+                        bottom = 28.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    itemsIndexed(
+                        items = contacts,
+                        key = { _, contact -> contact.id },
+                        contentType = { _, _ -> "contact_card" },
+                    ) { index, contact ->
+                        val palette = LittleCallColors.CardPalettes[
+                            index % LittleCallColors.CardPalettes.size
+                        ]
+                        TactileContactCard(
+                            index = index,
+                            contact = contact,
+                            palette = palette,
+                            onClick = {
+                                cardAnchors[contact.id]?.let {
+                                    heroController.shootWebToInRoot(it)
+                                }
+                                onContactClick(contact)
+                            },
+                            modifier = Modifier.onGloballyPositioned { coords ->
+                                val p = coords.positionInRoot()
+                                cardAnchors[contact.id] = Offset(
+                                    p.x + coords.size.width / 2f,
+                                    p.y + coords.size.height / 2f,
+                                )
+                            },
+                        )
+                    }
                 }
             }
+        }
+
+        // Root-level unclipped anti-gravity Spider-Hero overlay
+        if (contacts.isNotEmpty()) {
+            SpiderHeroOverlay(
+                controller = heroController,
+                mood = if (activeMood == MascotMood.CANCELED) MascotMood.CANCELED else MascotMood.IDLE,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
 
 @Composable
 private fun CompactKidTopBar(
-    countBadgeText: String,
     onMenuClick: () -> Unit,
+    onBottomPositioned: (Float) -> Unit,
 ) {
     Surface(
         color = LittleCallColors.SurfaceWhite,
         shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                onBottomPositioned(coords.positionInRoot().y + coords.size.height.toFloat())
+            },
     ) {
         Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
@@ -150,30 +184,6 @@ private fun CompactKidTopBar(
                     style = LittleCallTextStyles.KidAppTitle,
                     modifier = Modifier.weight(1f),
                 )
-
-                Surface(
-                    color = LittleCallColors.CallGreenSoftBg,
-                    shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(1.5.dp, LittleCallColors.CallGreenSoftBorder),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Shield,
-                            contentDescription = null,
-                            tint = LittleCallColors.CallGreenDarkText,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = countBadgeText,
-                            style = LittleCallTextStyles.KidBadge,
-                            color = LittleCallColors.CallGreenDarkText,
-                        )
-                    }
-                }
             }
             Box(
                 modifier = Modifier
@@ -181,61 +191,6 @@ private fun CompactKidTopBar(
                     .height(2.dp)
                     .background(LittleCallColors.WarmDivider),
             )
-        }
-    }
-}
-
-@Composable
-private fun PipCompanionBanner(
-    mood: MascotMood,
-) {
-    val (headline, subtitle) = when (mood) {
-        MascotMood.CANCELED -> "All good! No call made." to "Tap a friend anytime you're ready."
-        else -> "Hi! Who should we call?" to "Tap any smiling face to say hello!"
-    }
-
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = LittleCallColors.SurfaceWhite,
-        border = BorderStroke(2.dp, LittleCallColors.SubtleBorder),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 2.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LittleCallMascot(
-                mood = mood,
-                size = 62.dp,
-            )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            AnimatedContent(
-                targetState = headline to subtitle,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "pip_banner_text",
-                modifier = Modifier.weight(1f),
-            ) { (title, sub) ->
-                Column {
-                    Text(
-                        text = title,
-                        style = LittleCallTextStyles.MascotCaption,
-                        color = LittleCallColors.DeepInk,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = sub,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = LittleCallColors.MutedSlate,
-                    )
-                }
-            }
         }
     }
 }
@@ -260,18 +215,21 @@ private fun EmptyKidState(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 30.dp),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                LittleCallMascot(
+                SpiderHeroMascot(
                     mood = MascotMood.EMPTY,
-                    size = 112.dp,
+                    darkBackdrop = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "Meet Pip!",
+                    text = "Ready to Swing!",
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Black,
                     color = LittleCallColors.DeepInk,

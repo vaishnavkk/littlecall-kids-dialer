@@ -63,9 +63,12 @@ fun ParentMathLockDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                LittleCallMascot(
+                SpiderHeroMascot(
                     mood = MascotMood.PARENT_LOCK,
-                    size = 86.dp,
+                    darkBackdrop = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(126.dp),
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(

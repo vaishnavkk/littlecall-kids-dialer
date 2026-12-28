@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,15 +40,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -89,6 +86,7 @@ fun ContactEditorDialog(
     var pickedPhotoUri by remember(existingContact, importedContact) { mutableStateOf<Uri?>(null) }
     var selectedAvatarId by remember(existingContact, importedContact) { mutableStateOf(existingContact?.avatarId) }
     var removePhoto by remember(existingContact, importedContact) { mutableStateOf(false) }
+    var previewReaction by remember { mutableIntStateOf(0) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -105,7 +103,7 @@ fun ContactEditorDialog(
         else -> initialStoredPhoto
     }
 
-    val resolvedAvatar = WinkfoldProfiles.resolve(
+    val resolvedCharacter = LottieCharacters.resolve(
         nameSeed = kidCallName.ifBlank { realContactName.ifBlank { "Amma" } },
         pinnedAvatarId = selectedAvatarId,
     )
@@ -135,7 +133,9 @@ fun ContactEditorDialog(
                     name = kidCallName.ifBlank { realContactName.ifBlank { "Amma" } },
                     photoUri = previewPhotoUri,
                     avatarId = selectedAvatarId,
-                    size = 86.dp,
+                    reactionTrigger = previewReaction,
+                    enableTapReaction = true,
+                    size = 92.dp,
                     borderColor = MaterialTheme.colorScheme.outlineVariant,
                     borderWidth = 2.dp,
                 )
@@ -166,7 +166,7 @@ fun ContactEditorDialog(
                                 removePhoto = true
                             },
                         ) {
-                            Text("Use Avatar")
+                            Text("Use Character")
                         }
                     }
                 }
@@ -174,7 +174,7 @@ fun ContactEditorDialog(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "Or pick a Winkfold Portrait:",
+                    text = "Or pick an Animated Character:",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.Start),
@@ -184,33 +184,34 @@ fun ContactEditorDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(
-                        items = WinkfoldProfiles.all,
-                        key = { it.id },
-                    ) { avatar ->
-                        val isSelected = previewPhotoUri == null && resolvedAvatar.id == avatar.id
+                    itemsIndexed(
+                        items = LottieCharacters.all,
+                        key = { _, character -> character.id },
+                    ) { index, character ->
+                        val isSelected = previewPhotoUri == null && resolvedCharacter.id == character.id
                         Box(
                             modifier = Modifier
-                                .size(50.dp)
+                                .size(54.dp)
                                 .clip(CircleShape)
-                                .background(avatar.backdropColor)
+                                .background(character.backdropColor)
                                 .border(
                                     width = if (isSelected) 3.dp else 1.5.dp,
                                     color = if (isSelected) LittleCallColors.ParentBlue else LittleCallColors.SubtleBorder,
                                     shape = CircleShape,
                                 )
                                 .clickable {
-                                    selectedAvatarId = avatar.id
+                                    selectedAvatarId = character.id
                                     pickedPhotoUri = null
                                     removePhoto = true
+                                    previewReaction += 1
                                 }
                                 .padding(2.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Image(
-                                painter = painterResource(id = avatar.drawableRes),
-                                contentDescription = avatar.label,
-                                contentScale = ContentScale.Crop,
+                            LottieCharacterAvatar(
+                                character = character,
+                                fallbackInitial = character.label.first().toString(),
+                                staggerIndex = index,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }

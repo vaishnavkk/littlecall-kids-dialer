@@ -26,3 +26,7 @@
 -keep class com.google.mlkit.** { *; }
 -dontwarn com.google.mlkit.**
 -dontwarn com.google.android.gms.**
+
+# Lottie Compose
+-keep class com.airbnb.lottie.** { *; }
+-dontwarn com.airbnb.lottie.**

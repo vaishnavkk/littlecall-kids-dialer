@@ -21,8 +21,8 @@ android {
     applicationId = "com.littlecall.dialer"
     minSdk = 26
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "2.0"
     resourceConfigurations += listOf("en", "ml", "hi")
   }
 
@@ -110,6 +110,7 @@ dependencies {
   implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.coil.compose)
+  implementation(libs.lottie.compose)
   implementation(libs.kotlinx.serialization.json)
 
   // Tooling

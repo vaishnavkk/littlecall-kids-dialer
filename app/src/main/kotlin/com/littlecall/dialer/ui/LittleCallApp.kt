@@ -90,7 +90,6 @@ fun LittleCallApp(
             } else {
                 KidHomeScreen(
                     contacts = uiState.contacts,
-                    countBadgeText = uiState.countBadgeText,
                     mascotMood = if (showCanceledMood) MascotMood.CANCELED else MascotMood.IDLE,
                     onContactClick = { contact ->
                         showCanceledMood = false
