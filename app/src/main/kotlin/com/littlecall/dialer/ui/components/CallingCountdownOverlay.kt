@@ -93,94 +93,7 @@ fun CallingCountdownOverlay(
     var secondsLeft by remember(contact.id) { mutableIntStateOf(3) }
     var isPlacingCall by remember(contact.id) { mutableStateOf(false) }
 
-    val topColor by animateColorAsState(
-        targetValue = if (isPlacingCall) LittleCallColors.CallingTop else LittleCallColors.AmberTop,
-        label = "calling_top_bg",
-    )
-    val bottomColor by animateColorAsState(
-        targetValue = if (isPlacingCall) LittleCallColors.CallingBottom else LittleCallColors.AmberBottom,
-        label = "calling_bottom_bg",
-    )
-
     val countdownSweep = remember(contact.id) { Animatable(360f) }
-    val infiniteTransition = rememberInfiniteTransition(label = "caller_id_animations")
-
-    val ring1 by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "sonar_ring_1",
-    )
-    val ring2 by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, delayMillis = 600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "sonar_ring_2",
-    )
-    val ring3 by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, delayMillis = 1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "sonar_ring_3",
-    )
-
-    val photoBounceY by infiniteTransition.animateFloat(
-        initialValue = -7f,
-        targetValue = 7f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "photo_bounce",
-    )
-
-    val bannerPulse by infiniteTransition.animateFloat(
-        initialValue = 0.97f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "banner_pulse",
-    )
-
-    val floatProgress by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "bubbles_float",
-    )
-
-    val ringingWiggle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = keyframes {
-                durationMillis = 650
-                0f at 0 using LinearEasing
-                -18f at 100 using LinearEasing
-                18f at 200 using LinearEasing
-                -16f at 300 using LinearEasing
-                16f at 400 using LinearEasing
-                -8f at 500 using LinearEasing
-                0f at 650 using LinearEasing
-            },
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "ringing_phone_wiggle",
-    )
 
     BackHandler {
         if (!isPlacingCall) {
@@ -239,6 +152,10 @@ internal fun CallingCountdownContent(
     val topColor by animateColorAsState(
         targetValue = if (isPlacingCall) LittleCallColors.CallingTop else LittleCallColors.AmberTop,
         label = "calling_top_bg",
+    )
+    val midColor by animateColorAsState(
+        targetValue = if (isPlacingCall) LittleCallColors.CallingMid else LittleCallColors.AmberMid,
+        label = "calling_mid_bg",
     )
     val bottomColor by animateColorAsState(
         targetValue = if (isPlacingCall) LittleCallColors.CallingBottom else LittleCallColors.AmberBottom,
@@ -330,7 +247,7 @@ internal fun CallingCountdownContent(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(topColor, bottomColor),
+                    colors = listOf(topColor, midColor, bottomColor),
                 ),
             ),
     ) {
@@ -504,7 +421,8 @@ internal fun CallingCountdownContent(
                     Surface(
                         color = LittleCallColors.CancelRed,
                         shape = cancelShape,
-                        border = BorderStroke(2.dp, Color.White.copy(alpha = 0.35f)),
+                        border = BorderStroke(3.dp, Color.White.copy(alpha = 0.92f)),
+                        shadowElevation = 6.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(78.dp)

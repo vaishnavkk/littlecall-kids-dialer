@@ -36,15 +36,17 @@ object LittleCallColors {
     val CallGreenSoftBorder = Color(0xFF9FE06B)
     val CallGreenDarkText = Color(0xFF2C7A00)
 
-    // Countdown Amber & Connecting Emerald
-    val AmberTop = Color(0xFFFFC800)
-    val AmberBottom = Color(0xFFF59E0B)
+    // Countdown Warm Sunset (Amber -> Orange -> Coral) & Connecting Emerald
+    val AmberTop = Color(0xFFFFB32E)
+    val AmberMid = Color(0xFFFF7A2F)
+    val AmberBottom = Color(0xFFEF5941)
     val CallingTop = Color(0xFF58CC02)
+    val CallingMid = Color(0xFF28B86A)
     val CallingBottom = Color(0xFF0D9488)
 
     // Cancel Red
-    val CancelRed = Color(0xFFFF4B4B)
-    val CancelRedLip = Color(0xFFD32F2F)
+    val CancelRed = Color(0xFFDC2626)
+    val CancelRedLip = Color(0xFF991B1B)
 
     // Calm Parent Mode accent
     val ParentBlue = Color(0xFF1D4ED8)
